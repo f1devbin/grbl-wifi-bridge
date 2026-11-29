@@ -140,6 +140,10 @@ form>button{margin-top:18px}
 .netrow select{flex:1;min-width:0}
 .netrow .refresh{flex:0 0 auto;padding:0 16px;min-height:52px}
 .netrow .refresh.spin .ic{animation:spin .9s linear infinite}
+.passrow{display:flex;align-items:center;gap:10px;margin-top:12px}
+.passrow label{margin:0;flex:0 0 auto}
+.passrow input{flex:1 1 140px;min-width:0}
+.passrow button{flex:0 0 auto}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* firmware */
@@ -245,6 +249,11 @@ form>button{margin-top:18px}
           <label class="switch"><input name="safety" type="checkbox" value="1"><span data-i="safety"></span></label>
           <button type="submit"><svg class="ic"><use href="#i-save"/></svg><span data-i="save"></span></button>
         </form>
+        <form id="f_pass" class="passrow">
+          <label for="newpass" data-i="access_pass"></label>
+          <input id="newpass" name="pass" type="password" minlength="8" maxlength="63" autocomplete="new-password">
+          <button type="submit"><svg class="ic"><use href="#i-save"/></svg><span data-i="pass_save"></span></button>
+        </form>
       </section>
       <section id="c_fw" class="card ctl" style="--i:5">
         <h2><svg class="ic"><use href="#i-up"/></svg><span data-i="fw"></span></h2>
@@ -308,6 +317,7 @@ form>button{margin-top:18px}
         <div class="btns">
           <button id="job_up" onclick="uploadJob()"><svg class="ic"><use href="#i-up"/></svg><span data-i="job_upload"></span></button>
           <button class="ghost" id="job_start" onclick="jobAction('start')"><svg class="ic"><use href="#i-play"/></svg><span data-i="job_start"></span></button>
+          <button class="ghost" id="job_frame" onclick="jobAction('frame')"><svg class="ic"><use href="#i-act"/></svg><span data-i="job_frame"></span></button>
           <button class="ghost" id="job_pause" onclick="jobAction('pause')"><svg class="ic"><use href="#i-pause"/></svg><span data-i="job_pause"></span></button>
           <button class="ghost" id="job_resume" onclick="jobAction('resume')"><svg class="ic"><use href="#i-play"/></svg><span data-i="job_resume"></span></button>
           <button class="ghost" id="job_stop" onclick="jobAction('stop')"><svg class="ic"><use href="#i-stop"/></svg><span data-i="job_stop"></span></button>
@@ -344,13 +354,13 @@ nousb:'Connect the machine to the native USB port of the bridge.',noconn:'No con
 saved:'Settings saved',confirm_wifi:'The bridge will restart and join the new network. Continue?',
 wifi_saved:'Saved. The bridge is restarting…',confirm_reboot:'Restart the bridge?',rebooting:'The bridge is restarting…',
 choose:'Choose a .bin firmware file first',uploading:'Uploading {p}%',updated:'Firmware updated. The bridge is restarting…',
-stopped:'STOP sent: GRBL reset',github:'Source code on GitHub',upd_avail:'Version {v} is available',upd_btn:'Install',check_upd:'Check for updates',upd_latest:'You have the latest version',upd_failed:'Could not check for updates',upd_confirm:'Download and install version {v}? The bridge will restart.',upd_downloading:'Downloading {p}%',upd_installing:'Installing update…',upd_done:'Update installed. The bridge is restarting…',upd_fail:'Update failed',err_scan_sta:'Scan is available in AP setup mode',err_scan_timeout:'Wi-Fi scan timed out, try again',net_scan:'Scan networks',net_none:'No networks found',net_other:'Other network…',net_ask:'Wi-Fi name (SSID):',net_found:'Found {n} networks',net_scan_fail:'Wi-Fi scan failed',job:'Local job',job_power:'Power',job_speed:'Speed',job_caps:'File: S max {s} · F max {f}',job_upload:'Upload file',job_start:'Start',job_pause:'Pause',job_resume:'Resume',job_stop:'Stop',job_empty:'No G-code file loaded',job_loaded:'Loaded {n} · {p}',job_running:'Running {p}% · line {l} · power {pw}% · speed {sp}%',job_paused:'Paused {p}% · line {l}',job_done:'Last job finished',job_error:'Job stopped with an error',job_confirm_stop:'Stop the local job?',job_uploaded:'File uploaded',job_start_ok:'Job started',job_pause_ok:'Paused',job_resume_ok:'Resumed',job_stop_ok:'Job stopped',
+stopped:'STOP sent: GRBL reset',github:'Source code on GitHub',upd_avail:'Version {v} is available',upd_btn:'Install',check_upd:'Check for updates',upd_latest:'You have the latest version',upd_failed:'Could not check for updates',upd_confirm:'Download and install version {v}? The bridge will restart.',upd_downloading:'Downloading {p}%',upd_installing:'Installing update…',upd_done:'Update installed. The bridge is restarting…',upd_fail:'Update failed',err_scan_sta:'Scan is available in AP setup mode',err_scan_timeout:'Wi-Fi scan timed out, try again',net_scan:'Scan networks',net_none:'No networks found',net_other:'Other network…',net_ask:'Wi-Fi name (SSID):',net_found:'Found {n} networks',net_scan_fail:'Wi-Fi scan failed',job:'Local job',job_power:'Power',job_speed:'Speed',job_caps:'File: S max {s} · F max {f}',job_upload:'Upload file',job_start:'Start',job_pause:'Pause',job_resume:'Resume',job_stop:'Stop',job_frame:'Frame (no laser)',job_frame_ok:'Frame outline sent (laser off)',err_no_frame:'No X/Y moves in the file',job_empty:'No G-code file loaded',job_loaded:'Loaded {n} · {p}',job_running:'Running {p}% · line {l} · power {pw}% · speed {sp}%',job_paused:'Paused {p}% · line {l}',job_done:'Last job finished',job_error:'Job stopped with an error',job_confirm_stop:'Stop the local job?',job_uploaded:'File uploaded',job_start_ok:'Job started',job_pause_ok:'Paused',job_resume_ok:'Resumed',job_stop_ok:'Job stopped',
 err_empty:'Empty command',err_no_usb:'Machine not connected',err_busy:'A connected program is controlling the machine',
 err_too_long:'Request too long',err_bad_settings:'Invalid baud rate or port',err_save:'Could not save',
 port_changed:'Port changed. The bridge is restarting…',err_bad_wifi:'Invalid network name or password (at least 8 characters)',
 err_job_running:'The machine is running, update not allowed',err_run:'The machine is running. Stop the job first.',err_update_start:'Could not start the update',
 err_no_mem:'Out of memory',err_update:'Update failed: wrong or damaged file',err_ap:'Not available on the setup access point',
-err_write:'Failed to send to the machine',err_net:'No connection to the bridge'},
+err_write:'Failed to send to the machine',err_net:'No connection to the bridge',err_auth:'Unauthorized: wrong or missing access password',err_bad_pass:'Password must be at least 8 characters',access_pass:'Access password',pass_save:'Save password',pass_saved:'Access password saved',ask_pass:'Enter the access password (default password@123):'},
 ru:{tagline:'GRBL по Wi-Fi для лазеров и ЧПУ',status:'Состояние',control:'Управление',stop:'СТОП',
 stop_sub:'сброс GRBL: движение, лазер и шпиндель остановятся',pause:'Пауза',resume:'Продолжить',console:'Консоль GRBL',send:'Отправить',
 cmd_ph:'Команда, например $I',q_i:'версия',q_s:'статус',q_ss:'настройки',q_g:'режимы',q_x:'снять блок',q_h:'домой',
@@ -369,17 +379,18 @@ nousb:'Подключите станок к встроенному USB-порт�
 saved:'Настройки сохранены',confirm_wifi:'Мост перезагрузится и подключится к новой сети. Продолжить?',
 wifi_saved:'Сохранено. Мост перезагружается…',confirm_reboot:'Перезагрузить мост?',rebooting:'Мост перезагружается…',
 choose:'Сначала выберите файл прошивки .bin',uploading:'Загрузка {p}%',updated:'Прошивка обновлена. Мост перезагружается…',
-stopped:'СТОП отправлен: сброс GRBL',github:'Исходный код на GitHub',upd_avail:'Доступна версия {v}',upd_btn:'Установить',check_upd:'Проверить обновления',upd_latest:'У вас последняя версия',upd_failed:'Не удалось проверить обновления',upd_confirm:'Скачать и установить версию {v}? Мост перезагрузится.',upd_downloading:'Скачивание {p}%',upd_installing:'Установка обновления…',upd_done:'Обновление установлено. Мост перезагружается…',upd_fail:'Ошибка обновления',err_scan_sta:'Скан доступен в режиме AP при первичной настройке',err_scan_timeout:'Скан Wi-Fi не ответил, попробуйте ещё раз',net_scan:'Поиск сетей',net_none:'Сети не найдены',net_other:'Другая сеть…',net_ask:'Имя Wi-Fi сети (SSID):',net_found:'Найдено сетей: {n}',net_scan_fail:'Не удалось просканировать Wi-Fi',job:'Локальная задача',job_power:'Мощность',job_speed:'Скорость',job_caps:'Файл: S max {s} · F max {f}',job_upload:'Загрузить файл',job_start:'Старт',job_pause:'Пауза',job_resume:'Продолжить',job_stop:'Стоп',job_empty:'G-code не загружен',job_loaded:'Загружено {n} · {p}',job_running:'Выполняется {p}% · строка {l} · мощность {pw}% · скорость {sp}%',job_paused:'Пауза {p}% · строка {l}',job_done:'Последняя задача завершена',job_error:'Задача остановлена с ошибкой',job_confirm_stop:'Остановить локальную задачу?',job_uploaded:'Файл загружен',job_start_ok:'Задача запущена',job_pause_ok:'Пауза',job_resume_ok:'Продолжено',job_stop_ok:'Задача остановлена',
+stopped:'СТОП отправлен: сброс GRBL',github:'Исходный код на GitHub',upd_avail:'Доступна версия {v}',upd_btn:'Установить',check_upd:'Проверить обновления',upd_latest:'У вас последняя версия',upd_failed:'Не удалось проверить обновления',upd_confirm:'Скачать и установить версию {v}? Мост перезагрузится.',upd_downloading:'Скачивание {p}%',upd_installing:'Установка обновления…',upd_done:'Обновление установлено. Мост перезагружается…',upd_fail:'Ошибка обновления',err_scan_sta:'Скан доступен в режиме AP при первичной настройке',err_scan_timeout:'Скан Wi-Fi не ответил, попробуйте ещё раз',net_scan:'Поиск сетей',net_none:'Сети не найдены',net_other:'Другая сеть…',net_ask:'Имя Wi-Fi сети (SSID):',net_found:'Найдено сетей: {n}',net_scan_fail:'Не удалось просканировать Wi-Fi',job:'Локальная задача',job_power:'Мощность',job_speed:'Скорость',job_caps:'Файл: S max {s} · F max {f}',job_upload:'Загрузить файл',job_start:'Старт',job_pause:'Пауза',job_resume:'Продолжить',job_stop:'Стоп',job_frame:'Обводка (без луча)',job_frame_ok:'Обводка отправлена (без луча)',err_no_frame:'В файле нет перемещений X/Y',job_empty:'G-code не загружен',job_loaded:'Загружено {n} · {p}',job_running:'Выполняется {p}% · строка {l} · мощность {pw}% · скорость {sp}%',job_paused:'Пауза {p}% · строка {l}',job_done:'Последняя задача завершена',job_error:'Задача остановлена с ошибкой',job_confirm_stop:'Остановить локальную задачу?',job_uploaded:'Файл загружен',job_start_ok:'Задача запущена',job_pause_ok:'Пауза',job_resume_ok:'Продолжено',job_stop_ok:'Задача остановлена',
 err_empty:'Пустая команда',err_no_usb:'Станок не подключён',err_busy:'Станком управляет подключённая программа',
 err_too_long:'Слишком длинный запрос',err_bad_settings:'Неверная скорость или порт',err_save:'Не удалось сохранить',
 port_changed:'Порт изменён. Мост перезагружается…',err_bad_wifi:'Неверное имя сети или пароль (минимум 8 символов)',
 err_job_running:'Станок работает, обновление запрещено',err_run:'Станок работает. Сначала остановите задание.',err_update_start:'Не удалось начать обновление',
 err_no_mem:'Не хватает памяти',err_update:'Ошибка обновления: файл не подходит или повреждён',err_ap:'Недоступно в режиме точки настройки',
-err_write:'Ошибка передачи на станок',err_net:'Нет связи с мостом'}};
+err_write:'Ошибка передачи на станок',err_net:'Нет связи с мостом',err_auth:'Нет доступа: неверный или отсутствует пароль доступа',err_bad_pass:'Пароль должен быть не короче 8 символов',access_pass:'Пароль доступа',pass_save:'Сохранить пароль',pass_saved:'Пароль доступа сохранён',ask_pass:'Введите пароль доступа (по умолчанию password@123):'}};
 
 const $=id=>document.getElementById(id);
-let lang='en',st=null,online=true,since=0,filled=false,prev={},lines=[],fails=0;
+let lang='en',st=null,online=true,since=0,filled=false,prev={},lines=[],fails=0,pass='';
 try{lang=localStorage.getItem('lang')||'en'}catch(e){}
+try{pass=localStorage.getItem('bridge_pass')||''}catch(e){}
 if(!T[lang])lang='en';
 
 function t(k,v){let s=T[lang][k]??T.en[k]??k;for(const x in v||{})s=s.replace('{'+x+'}',v[x]);return s}
@@ -444,7 +455,7 @@ function render(){
   const jstate=Number(st.job)||0, jsize=Number(st.job_size)||0, jpos=Number(st.job_pos)||0;
   const jpct=jsize?Math.round(100*jpos/jsize):0;
   const jpw=Number(st.job_power)||100, jsp=Number(st.job_speed)||100;
-  $('job_caps').textContent=jsize?t('job_caps',{s:st.job_max_s||0,f:st.job_max_f||0}):'';
+  $('job_caps').textContent=jsize?(t('job_caps',{s:st.job_max_s||0,f:st.job_max_f||0})+(st.job_has_xy?` · X ${st.job_min_x}..${st.job_max_x} · Y ${st.job_min_y}..${st.job_max_y}`:'')):'';
   const picked=$('job_file').files&&$('job_file').files[0];
   $('job_name').textContent=jsize?st.job_name+' · '+fmt(jsize):(picked?picked.name+' · '+fmt(picked.size):t('job_empty'));
   $('job_prog').classList.toggle('show',jstate===2||jstate===3);
@@ -454,6 +465,7 @@ function render(){
   $('job_pause').disabled=jstate!==2;
   $('job_resume').disabled=jstate!==3;
   $('job_stop').disabled=!(jstate===2||jstate===3);
+  $('job_frame').disabled=lock||!jsize||jstate===2||jstate===3;
   let jt='';
   if(jstate===2)jt=t('job_running',{p:jpct,l:st.job_lines||0,pw:jpw,sp:jsp});
   else if(jstate===3)jt=t('job_paused',{p:jpct,l:st.job_lines||0});
@@ -487,9 +499,13 @@ async function logPoll(){
     if(end)el.scrollTop=el.scrollHeight;
   }catch(e){}
 }
+function askPass(){return new Promise(res=>{const p=prompt(t('ask_pass'),'');if(p){pass=p;try{localStorage.setItem('bridge_pass',p)}catch(e){}}res(!!p)})}
 async function post(u,b){
-  try{const r=await fetch(u,{method:'POST',body:b});const x=(await r.text()).trim();if(!r.ok){toast(t(x),true);return null}return x}
-  catch(e){toast(t('err_net'),true);return null}
+  try{
+    let r=await fetch(u,{method:'POST',headers:{'X-Bridge-Key':pass},body:b});
+    if(r.status===401&&await askPass())r=await fetch(u,{method:'POST',headers:{'X-Bridge-Key':pass},body:b});
+    const x=(await r.text()).trim();if(!r.ok){toast(t(x),true);return null}return x
+  }catch(e){toast(t('err_net'),true);return null}
 }
 function cmd(c){post('/api/cmd',c)}
 function sendLine(){const v=$('line').value.trim();if(!v)return;cmd(v);$('line').value=''}
@@ -498,6 +514,11 @@ async function reboot(){if(confirm(t('confirm_reboot'))&&await post('/api/reboot
 $('f_set').onsubmit=async e=>{e.preventDefault();const x=await post('/api/settings',new URLSearchParams(new FormData(e.target)));if(x)toast(t(x==='ok'?'saved':x))};
 $('f_wifi').onsubmit=async e=>{e.preventDefault();if(!confirm(t('confirm_wifi')))return;
   if(await post('/api/wifi',new URLSearchParams(new FormData(e.target))))toast(t('wifi_saved'))};
+$('f_pass').onsubmit=async e=>{e.preventDefault();
+  const p=$('newpass').value;
+  if(!p||p.length<8){toast(t('err_bad_pass'),true);return}
+  const x=await post('/api/password',new URLSearchParams({pass:p}));
+  if(x){pass=p;try{localStorage.setItem('bridge_pass',p)}catch(e){}$('newpass').value='';toast(t('pass_saved'))}};
 function pickFile(f){if(f)$('fw_name').textContent=f.name+' · '+fmt(f.size)}
 $('fw').onchange=()=>pickFile($('fw').files[0]);
 const drop=$('drop');
@@ -511,7 +532,7 @@ function update(){
   x.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.round(e.loaded*100/e.total);fill.style.width=p+'%';label.textContent=t('uploading',{p})}};
   x.onloadend=()=>{btn.disabled=false;label.textContent=t('upload');
     if(x.status===200){fill.style.width='100%';toast(t('updated'))}else{bar.classList.remove('show');toast(t((x.responseText||'').trim()||'err_net'),true)}};
-  x.open('POST','/api/update');x.send(f);
+  x.open('POST','/api/update');x.setRequestHeader('X-Bridge-Key',pass);x.send(f);
 }
 let upd = null;
 const cmpv = (a, b) => {
@@ -567,6 +588,7 @@ async function installLatest() {
     await new Promise((res, rej) => {
       const x = new XMLHttpRequest();
       x.open('POST', '/api/update');
+      x.setRequestHeader('X-Bridge-Key', pass);
       x.onload = () => x.status === 200 ? res() : rej(x.responseText);
       x.onerror = () => rej('err_net');
       x.send(data);
@@ -582,7 +604,7 @@ function pickJob(f){$('job_name').textContent=f?f.name+' · '+fmt(f.size):t('job
 $('job_file').onchange=()=>pickJob($('job_file').files[0]);
 function uploadJob(){
   const f=$('job_file').files[0]; if(!f){toast(t('choose'),true);return}
-  const x=new XMLHttpRequest(); x.open('POST','/api/job?name='+encodeURIComponent(f.name));
+  const x=new XMLHttpRequest(); x.open('POST','/api/job?name='+encodeURIComponent(f.name));x.setRequestHeader('X-Bridge-Key',pass);
   const bar=$('job_prog'), fill=$('job_prog_i'), btn=$('job_up');
   bar.classList.add('show'); fill.style.width='0'; btn.disabled=true;
   x.upload.onprogress=e=>{if(e.lengthComputable)fill.style.width=Math.round(100*e.loaded/e.total)+'%'};
@@ -644,7 +666,7 @@ async function scanWifi(){
   finally{btn.classList.remove('spin');btn.disabled=false}
 }
 applyLang();poll();setInterval(poll,1000);setInterval(logPoll,1000);
-setTimeout(scanWifi, 2000);
+setTimeout(() => { if (st && st.ap) scanWifi(); }, 2000);
 setTimeout(() => checkUpdate(false), 4000);
 setInterval(() => checkUpdate(false), 6 * 3600 * 1000);
 </script>

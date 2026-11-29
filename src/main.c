@@ -35,7 +35,7 @@
 #include "usb/vcp_cp210x.h"
 #include "usb/vcp_ftdi.h"
 
-#define FW_VERSION "1.7.1"
+#define FW_VERSION "1.7.3"
 #define FW_NAME "GRBL Wi-Fi Bridge"
 #define HOSTNAME "grbl-bridge"
 #define AP_SSID "GRBL-Bridge-setup"
@@ -68,6 +68,7 @@ static config_t g_cfg = {DEFAULT_BAUD, DEFAULT_PORT, true};
 static char g_ssid[33];
 static char g_pass[65];
 static bool g_has_creds;
+static char g_auth_pass[65] = "password@123";  // default access password, changeable in the panel
 
 static volatile bool g_wifi_ok;
 static EventGroupHandle_t g_wifi_scan_events;
@@ -112,6 +113,8 @@ static volatile int g_job_state;  // 0 empty, 1 loaded, 2 running, 3 paused, 4 e
 static volatile uint32_t g_job_lines, g_job_ok;
 static volatile int g_job_power_pct = 100, g_job_speed_pct = 100;
 static volatile int g_job_max_s, g_job_max_f;
+static volatile double g_job_min_x, g_job_max_x, g_job_min_y, g_job_max_y;
+static volatile bool g_job_has_xy;
 
 // ---------------------------------------------------------------- log & state
 
@@ -218,6 +221,16 @@ static esp_err_t save_wifi(const char *ssid, const char *pass) {
   if (err != ESP_OK) return err;
   err = nvs_set_str(h, "ssid", ssid);
   if (err == ESP_OK) err = nvs_set_str(h, "pass", pass);
+  if (err == ESP_OK) err = nvs_commit(h);
+  nvs_close(h);
+  return err;
+}
+
+static esp_err_t save_auth_pass(const char *pass) {
+  nvs_handle_t h;
+  esp_err_t err = nvs_open("cfg", NVS_READWRITE, &h);
+  if (err != ESP_OK) return err;
+  err = nvs_set_str(h, "auth", pass);
   if (err == ESP_OK) err = nvs_commit(h);
   nvs_close(h);
   return err;
@@ -743,15 +756,52 @@ static bool deny_on_ap(httpd_req_t *req) {
   return true;
 }
 
+static bool pass_equal(const char *a, const char *b) {
+  const size_t la = strlen(a), lb = strlen(b);
+  if (la != lb) return false;
+  unsigned char diff = 0;
+  for (size_t i = 0; i < la; i++) diff |= (unsigned char)a[i] ^ (unsigned char)b[i];
+  return diff == 0;
+}
+
+// Mutating endpoints require the access password in the X-Bridge-Key header. A
+// cross-origin page cannot set it (forces a CORS preflight the bridge does not
+// answer) and cannot read the password out of /api/status.
+static bool bridge_key_ok(httpd_req_t *req) {
+  char key[65] = "";
+  if (httpd_req_get_hdr_value_str(req, "X-Bridge-Key", key, sizeof(key)) != ESP_OK) return false;
+  return pass_equal(key, g_auth_pass);
+}
+
+// Rejects DNS-rebinding: the browser connects to the bridge IP while the Host
+// header is the attacker's domain.
+static bool host_ok(httpd_req_t *req) {
+  char host[80] = "";
+  if (httpd_req_get_hdr_value_str(req, "Host", host, sizeof(host)) != ESP_OK) return true;
+  char *colon = strchr(host, ':');
+  if (colon) *colon = '\0';
+  return strcmp(host, g_ip) == 0 || strcmp(host, "192.168.4.1") == 0 ||
+         strcmp(host, "grbl-bridge.local") == 0;
+}
+
+static bool require_auth(httpd_req_t *req) {
+  if (bridge_key_ok(req) && host_ok(req)) return true;
+  reply(req, "401 Unauthorized", "err_auth");
+  return false;
+}
+
 static esp_err_t page_handler(httpd_req_t *req) {
   httpd_resp_set_type(req, "text/html; charset=utf-8");
   httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+  httpd_resp_set_hdr(req, "X-Frame-Options", "DENY");
+  httpd_resp_set_hdr(req, "X-Content-Type-Options", "nosniff");
+  httpd_resp_set_hdr(req, "Content-Security-Policy", "default-src 'self'; frame-ancestors 'none';");
   // EMBED_TXTFILES adds a terminating NUL that must not be sent.
   return httpd_resp_send(req, index_html_start, index_html_end - index_html_start - 1);
 }
 
 static esp_err_t status_handler(httpd_req_t *req) {
-  char ssid[70], state[16], state_esc[40], job_esc[80], json[1400];
+  char ssid[70], state[16], state_esc[40], job_esc[80], json[1600];
   json_escape(g_ssid, ssid, sizeof(ssid));
   get_state(state, sizeof(state));
   json_escape(state, state_esc, sizeof(state_esc));
@@ -765,7 +815,8 @@ static esp_err_t status_handler(httpd_req_t *req) {
            "\"uptime\":%lld,\"version\":\"%s\",\"baud\":%lu,\"port\":%u,\"safety\":%s,\"host\":\"%s\",\"ap_ssid\":\"%s\","
            "\"reset\":%d,\"boots\":%lu,\"heap\":%lu,\"min_heap\":%lu,\"psram\":%lu,\"psram_free\":%lu,"
            "\"job\":%d,\"job_name\":\"%s\",\"job_size\":%lu,\"job_pos\":%lu,\"job_lines\":%lu,\"job_ok\":%lu,"
-           "\"job_power\":%d,\"job_speed\":%d,\"job_max_s\":%d,\"job_max_f\":%d}",
+           "\"job_power\":%d,\"job_speed\":%d,\"job_max_s\":%d,\"job_max_f\":%d,"
+           "\"job_has_xy\":%s,\"job_min_x\":%.3f,\"job_max_x\":%.3f,\"job_min_y\":%.3f,\"job_max_y\":%.3f}",
            sock_is_ap(httpd_req_to_sockfd(req)) ? "true" : "false", g_wifi_ok ? "true" : "false", ssid, rssi, g_ip,
            g_usb_ready ? "true" : "false", g_usb_vid, g_usb_pid, g_usb_driver, state_esc,
            g_safety_tripped ? "true" : "false", g_client >= 0 ? "true" : "false", g_client_ip,
@@ -775,9 +826,11 @@ static esp_err_t status_handler(httpd_req_t *req) {
            (unsigned long)esp_get_minimum_free_heap_size(), (unsigned long)esp_psram_get_size(),
            (unsigned long)heap_caps_get_free_size(MALLOC_CAP_SPIRAM), g_job_state, job_esc,
            (unsigned long)g_job_size, (unsigned long)g_job_pos, (unsigned long)g_job_lines,
-           (unsigned long)g_job_ok, g_job_power_pct, g_job_speed_pct, g_job_max_s, g_job_max_f);
+           (unsigned long)g_job_ok, g_job_power_pct, g_job_speed_pct, g_job_max_s, g_job_max_f,
+           g_job_has_xy ? "true" : "false", g_job_min_x, g_job_max_x, g_job_min_y, g_job_max_y);
   httpd_resp_set_type(req, "application/json");
   httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  httpd_resp_set_hdr(req, "X-Content-Type-Options", "nosniff");
   return httpd_resp_sendstr(req, json);
 }
 
@@ -808,6 +861,7 @@ static esp_err_t log_handler(httpd_req_t *req) {
 
 static esp_err_t cmd_handler(httpd_req_t *req) {
   if (deny_on_ap(req)) return ESP_OK;
+  if (!require_auth(req)) return ESP_OK;
   char body[256];
   const int len = read_body(req, body, sizeof(body) - 1);
   if (len <= 0) return reply(req, "400 Bad Request", "err_empty");
@@ -833,6 +887,7 @@ static esp_err_t cmd_handler(httpd_req_t *req) {
 }
 
 static esp_err_t stop_handler(httpd_req_t *req) {
+  if (!require_auth(req)) return ESP_OK;
   if (!g_usb_ready) return reply(req, "503 Service Unavailable", "err_no_usb");
   g_job_state = 0;
   emergency_stop("STOP button in the web panel");
@@ -841,6 +896,7 @@ static esp_err_t stop_handler(httpd_req_t *req) {
 
 static esp_err_t settings_handler(httpd_req_t *req) {
   if (deny_on_ap(req)) return ESP_OK;
+  if (!require_auth(req)) return ESP_OK;
   char body[200], v[16];
   if (read_body(req, body, sizeof(body)) < 0) return reply(req, "400 Bad Request", "err_too_long");
 
@@ -871,6 +927,7 @@ static esp_err_t settings_handler(httpd_req_t *req) {
 }
 
 static esp_err_t wifi_handler(httpd_req_t *req) {
+  if (!require_auth(req)) return ESP_OK;
   char body[300], ssid[33], pass[65] = "";
   if (read_body(req, body, sizeof(body)) < 0) return reply(req, "400 Bad Request", "err_too_long");
   const bool ok = form_field(body, "ssid", ssid, sizeof(ssid)) && ssid[0] && form_field(body, "pass", pass, sizeof(pass));
@@ -885,6 +942,7 @@ static esp_err_t wifi_handler(httpd_req_t *req) {
 
 static esp_err_t update_handler(httpd_req_t *req) {
   if (deny_on_ap(req)) return ESP_OK;
+  if (!require_auth(req)) return ESP_OK;
   if (g_client >= 0 || machine_busy()) return reply(req, "409 Conflict", "err_job_running");
 
   const esp_partition_t *part = esp_ota_get_next_update_partition(NULL);
@@ -924,8 +982,23 @@ static esp_err_t update_handler(httpd_req_t *req) {
 
 static esp_err_t reboot_handler(httpd_req_t *req) {
   if (deny_on_ap(req)) return ESP_OK;
+  if (!require_auth(req)) return ESP_OK;
   if (grbl_running()) return reply(req, "409 Conflict", "err_run");
   g_restart = true;
+  return reply(req, "200 OK", "ok");
+}
+
+// Changes the access password; the current password must be supplied in X-Bridge-Key.
+static esp_err_t password_handler(httpd_req_t *req) {
+  if (!require_auth(req)) return ESP_OK;
+  char body[80], pass[65] = "";
+  if (read_body(req, body, sizeof(body)) < 0) return reply(req, "400 Bad Request", "err_too_long");
+  if (!form_field(body, "pass", pass, sizeof(pass)) || strlen(pass) < 8) {
+    return reply(req, "400 Bad Request", "err_bad_pass");
+  }
+  if (save_auth_pass(pass) != ESP_OK) return reply(req, "500 Internal Server Error", "err_save");
+  strlcpy(g_auth_pass, pass, sizeof(g_auth_pass));
+  log_msg("Access password changed");
   return reply(req, "200 OK", "ok");
 }
 
@@ -1038,6 +1111,7 @@ static void job_task(void *arg) {
 
 static esp_err_t job_upload_handler(httpd_req_t *req) {
   if (deny_on_ap(req)) return ESP_OK;
+  if (!require_auth(req)) return ESP_OK;
   if (g_job_state == 2 || g_job_state == 3) return reply(req, "409 Conflict", "err_job_running");
   if (g_client >= 0) return reply(req, "409 Conflict", "err_busy");
   if (!g_job_data) return reply(req, "503 Service Unavailable", "err_no_mem");
@@ -1057,6 +1131,10 @@ static esp_err_t job_upload_handler(httpd_req_t *req) {
   }
   if (got < JOB_MAX_BYTES) g_job_data[got] = '\0';
   g_job_max_s = g_job_max_f = 0;
+  g_job_min_x = g_job_min_y = 1e9;
+  g_job_max_x = g_job_max_y = -1e9;
+  g_job_has_xy = false;
+  bool has_x = false, has_y = false;
   for (size_t i = 0; i < got; i++) {
     const char c = g_job_data[i];
     if ((c == 'S' || c == 's' || c == 'F' || c == 'f') &&
@@ -1066,6 +1144,23 @@ static esp_err_t job_upload_handler(httpd_req_t *req) {
       if (end && end > g_job_data + i + 1) {
         if ((c == 'S' || c == 's') && v > g_job_max_s) g_job_max_s = (int)v;
         if ((c == 'F' || c == 'f') && v > g_job_max_f) g_job_max_f = (int)v;
+        i = (size_t)(end - g_job_data) - 1;
+      }
+    } else if ((c == 'X' || c == 'x' || c == 'Y' || c == 'y') &&
+               (i == 0 || !isalpha((unsigned char)g_job_data[i - 1]))) {
+      char *end = NULL;
+      const double v = strtod(g_job_data + i + 1, &end);
+      if (end && end > g_job_data + i + 1) {
+        if (c == 'X' || c == 'x') {
+          if (v < g_job_min_x) g_job_min_x = v;
+          if (v > g_job_max_x) g_job_max_x = v;
+          has_x = true;
+        } else {
+          if (v < g_job_min_y) g_job_min_y = v;
+          if (v > g_job_max_y) g_job_max_y = v;
+          has_y = true;
+        }
+        g_job_has_xy = has_x && has_y;
         i = (size_t)(end - g_job_data) - 1;
       }
     }
@@ -1080,8 +1175,33 @@ static esp_err_t job_upload_handler(httpd_req_t *req) {
   return reply(req, "200 OK", "ok");
 }
 
+// Traces the loaded job's bounding box with the laser OFF: only M5 and rapids,
+// no M3/M4 and no S word. Safe outline for positioning the workpiece.
+static esp_err_t job_frame_handler(httpd_req_t *req) {
+  if (deny_on_ap(req)) return ESP_OK;
+  if (!require_auth(req)) return ESP_OK;
+  if (!g_usb_ready) return reply(req, "503 Service Unavailable", "err_no_usb");
+  if (g_client >= 0 || g_job_state == 2 || g_job_state == 3) {
+    return reply(req, "409 Conflict", "err_busy");
+  }
+  if (!g_job_has_xy) return reply(req, "409 Conflict", "err_no_frame");
+  char g[220];
+  const int n = snprintf(
+      g, sizeof(g),
+      "M5\nG90\nG0 X%.3f Y%.3f\nG1 X%.3f Y%.3f F1000\nG1 X%.3f Y%.3f\nG1 X%.3f Y%.3f\nG1 X%.3f Y%.3f\nM5\n",
+      g_job_min_x, g_job_min_y, g_job_max_x, g_job_min_y, g_job_max_x, g_job_max_y, g_job_min_x,
+      g_job_max_y, g_job_min_x, g_job_min_y);
+  if (usb_write(g, (size_t)n) != ESP_OK) {
+    return reply(req, "503 Service Unavailable", "err_no_usb");
+  }
+  log_msg("Frame (laser off): X %.1f..%.1f, Y %.1f..%.1f", g_job_min_x, g_job_max_x, g_job_min_y,
+          g_job_max_y);
+  return reply(req, "200 OK", "ok");
+}
+
 static esp_err_t job_start_handler(httpd_req_t *req) {
   if (deny_on_ap(req)) return ESP_OK;
+  if (!require_auth(req)) return ESP_OK;
   if (!g_usb_ready) return reply(req, "503 Service Unavailable", "err_no_usb");
   if (g_client >= 0) return reply(req, "409 Conflict", "err_busy");
   if (g_job_state == 2 || g_job_state == 3) return reply(req, "409 Conflict", "err_job_running");
@@ -1107,6 +1227,7 @@ static esp_err_t job_start_handler(httpd_req_t *req) {
 }
 
 static esp_err_t job_pause_handler(httpd_req_t *req) {
+  if (!require_auth(req)) return ESP_OK;
   if (g_job_state != 2) return reply(req, "409 Conflict", "err_no_job");
   const uint8_t hold = '!';
   usb_write(&hold, 1);
@@ -1116,6 +1237,7 @@ static esp_err_t job_pause_handler(httpd_req_t *req) {
 }
 
 static esp_err_t job_resume_handler(httpd_req_t *req) {
+  if (!require_auth(req)) return ESP_OK;
   if (g_job_state != 3) return reply(req, "409 Conflict", "err_no_job");
   const uint8_t resume = '~';
   usb_write(&resume, 1);
@@ -1125,6 +1247,7 @@ static esp_err_t job_resume_handler(httpd_req_t *req) {
 }
 
 static esp_err_t job_stop_handler(httpd_req_t *req) {
+  if (!require_auth(req)) return ESP_OK;
   if (g_job_state != 2 && g_job_state != 3) return reply(req, "409 Conflict", "err_no_job");
   g_job_state = 0;
   emergency_stop("local job stopped from the panel");
@@ -1200,9 +1323,11 @@ static void start_http(void) {
       {.uri = "/api/wifi", .method = HTTP_POST, .handler = wifi_handler},
       {.uri = "/api/update", .method = HTTP_POST, .handler = update_handler},
       {.uri = "/api/reboot", .method = HTTP_POST, .handler = reboot_handler},
+      {.uri = "/api/password", .method = HTTP_POST, .handler = password_handler},
       {.uri = "/api/scan", .method = HTTP_GET, .handler = scan_handler},
       {.uri = "/api/job", .method = HTTP_POST, .handler = job_upload_handler},
       {.uri = "/api/job/start", .method = HTTP_POST, .handler = job_start_handler},
+      {.uri = "/api/job/frame", .method = HTTP_POST, .handler = job_frame_handler},
       {.uri = "/api/job/pause", .method = HTTP_POST, .handler = job_pause_handler},
       {.uri = "/api/job/resume", .method = HTTP_POST, .handler = job_resume_handler},
       {.uri = "/api/job/stop", .method = HTTP_POST, .handler = job_stop_handler},

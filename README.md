@@ -111,6 +111,8 @@ or upload `firmware.bin` in the web panel. A new image is confirmed after it run
 
 ## HTTP API
 
+All `POST` endpoints require the access password in the **`X-Bridge-Key`** header. The default password is **`password@123`** — change it in the web panel (Settings → Access password) or via `POST /api/password`.
+
 | Method | Path | Description |
 |---|---|---|
 | GET | `/api/status` | JSON status: Wi-Fi, machine, GRBL state, client, traffic, settings |
@@ -121,6 +123,7 @@ or upload `firmware.bin` in the web panel. A new image is confirmed after it run
 | POST | `/api/wifi` | Form fields `ssid`, `pass`; the bridge restarts |
 | POST | `/api/update` | Firmware image as the request body |
 | POST | `/api/reboot` | Restart the bridge |
+| POST | `/api/password` | Change the access password (field `pass`; the current password must be sent in `X-Bridge-Key`) |
 
 Errors are returned as short keys (`err_no_usb`, `err_busy`, ...) that the web panel translates.
 
