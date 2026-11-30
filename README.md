@@ -134,3 +134,9 @@ Beta. Wi-Fi, the web panel, Improv provisioning, OTA updates and rollback are te
 ## License
 
 [MIT](LICENSE)
+
+---
+
+## По-русски
+
+Беспроводной GRBL для лазерных станков и ЧПУ: мост на ESP32-S3 с USB-host, работает с LightBurn и UGS по Wi-Fi, прошивается из браузера.
